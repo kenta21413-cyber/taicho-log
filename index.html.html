@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="ja" class="antialiased">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>たいちょうログ - 体調クイック記録</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <script>
+    // Tailwind設定：ダークモードをクラス制御にし、フォントファミリーを設定
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            calm: {
+              50: '#f4f7f7',
+              100: '#e3eceb',
+              200: '#c7dbd9',
+              500: '#3f8f8b',
+              600: '#317370',
+              700: '#2a5d5b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 selection:bg-teal-200 dark:selection:bg-teal-800">
+
+  <!-- アプリ全体のモバイル最適化コンテナ -->
+  <div class="max-w-lg mx-auto min-h-screen flex flex-col bg-white dark:bg-slate-900 shadow-sm sm:border-x sm:border-slate-200 sm:dark:border-slate-800 relative">
+
+    <!-- ヘッダー -->
+    <header class="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-teal-600 dark:bg-teal-500 flex items-center justify-center text-white shadow-sm">
+          <!-- ハートパルスアイコン -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-7 4 14 3-7h4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight leading-tight">たいちょうログ</h1>
+          <p id="headerSubtitle" class="text-[11px] text-slate-500 dark:text-slate-400">タップだけでサッと記録</p>
+        </div>
+      </div>
+
+      <!-- ダークモード切替クイックボタン（布団の中でも眩しくないようワンタップで切替） -->
+      <button id="themeToggleBtn" type="button" aria-label="テーマ切替" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+        <!-- 月アイコン（ライト時） -->
+        <svg id="iconMoon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+        </svg>
+        <!-- 太陽アイコン（ダーク時） -->
+        <svg id="iconSun" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- メインコンテンツ領域（ボトムナビ分の下部余白を確保） -->
+    <main class="flex-1 px-4 pt-4 pb-28 overflow-x-hidden">
+
+      <!-- ========================================== -->
+      <!-- タブ1: クイック記録画面 -->
+      <!-- ========================================== -->
+      <section id="view-record" class="space-y-5">
+        <!-- 編集モード時のバナー -->
+        <div id="editBanner" class="hidden rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-4 py-3 flex items-center justify-between">
+          <div class="text-xs font-medium text-amber-800 dark:text-amber-200">
+            過去の記録を編集中です
+          </div>
+          <button type="button" id="cancelEditBtn" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-200/70 dark:bg-amber-800/70 text-amber-900 dark:text-amber-100">
+            キャンセル
+          </button>
+        </div>
+
+        <!-- 日時設定（デフォルトは現在時刻を自動セット） -->
+        <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/60 rounded-2xl px-4 py-2.5 border border-slate-100 dark:border-slate-800">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">記録日時</span>
+          <div class="flex items-center gap-2">
+            <input id="inputDatetime" type="datetime-local" class="bg-transparent text-sm font-semibold text-slate-700 dark:text-slate-200 focus:outline-none">
+            <button type="button" id="setNowBtn" class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-teal-600 dark:text-teal-300 border border-slate-200 dark:border-slate-600 shadow-sm active:scale-95 transition">
+              今
+            </button>
+          </div>
+        </div>
+
+        <!-- ステップ1: つらさ度（必須・ワンタップ） -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-sm font-bold text-slate-700 dark:text-slate-200">今のつらさは？</label>
+            <span id="severityLabel" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">3: つらい</span>
+          </div>
+          <div id="severityButtons" class="grid grid-cols-5 gap-2">
+            <!-- JSで5段階ボタンを生成 -->
+          </div>
+        </div>
+
+        <!-- ステップ2: 主な症状（複数選択タグ） -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-sm font-bold text-slate-700 dark:text-slate-200">症状をタップ（複数可）</label>
+            <span id="selectedSymptomCount" class="text-xs text-slate-400 dark:text-slate-500">未選択</span>
+          </div>
+          <div id="symptomChips" class="flex flex-wrap gap-2">
+            <!-- JSで症状チップを生成 -->
+          </div>
+        </div>
+
+        <!-- ステップ3: 詳細項目（折りたたみ式・余裕がある時だけ開く） -->
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 overflow-hidden">
+          <button type="button" id="toggleDetailsBtn" class="w-full px-4 py-3.5 flex items-center justify-between text-left active:bg-slate-100 dark:active:bg-slate-800 transition-colors">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-slate-700 dark:text-slate-200">体温・薬・メモを追加</span>
+              <span id="detailsBadge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-100 text-teal-700 dark:bg-teal-900/60 dark:text-teal-300">入力あり</span>
+            </div>
+            <svg id="detailsChevron" class="w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          <div id="detailsPanel" class="hidden px-4 pb-4 pt-1 space-y-5 border-t border-slate-200/70 dark:border-slate-700/70">
+            <!-- 体温クイック入力 -->
+            <div class="space-y-2 pt-2">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-slate-600 dark:text-slate-300">体温 (℃)</label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="useTempToggle" class="w-4 h-4 rounded accent-teal-600">
+                  <span class="text-xs text-slate-500 dark:text-slate-400">体温を記録する</span>
+                </label>
+              </div>
+              <div id="tempControls" class="opacity-40 pointer-events-none transition-opacity space-y-2">
+                <div class="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <button type="button" data-temp-delta="-0.5" class="temp-step-btn px-2.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold active:scale-95">-0.5</button>
+                  <button type="button" data-temp-delta="-0.1" class="temp-step-btn px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold active:scale-95">-0.1</button>
+                  <div class="flex items-baseline justify-center min-w-[76px]">
+                    <input id="inputTemp" type="number" step="0.1" min="34.0" max="42.5" value="36.8" class="w-16 text-center text-xl font-bold bg-transparent focus:outline-none text-slate-800 dark:text-slate-100">
+                    <span class="text-xs text-slate-400">℃</span>
+                  </div>
+                  <button type="button" data-temp-delta="0.1" class="temp-step-btn px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold active:scale-95">+0.1</button>
+                  <button type="button" data-temp-delta="0.5" class="temp-step-btn px-2.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold active:scale-95">+0.5</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 服用した薬 -->
+            <div class="space-y-2">
+              <label class="text-xs font-bold text-slate-600 dark:text-slate-300 block">飲んだ薬（タップで選択）</label>
+              <div id="medChips" class="flex flex-wrap gap-1.5">
+                <!-- JSで薬プリセットを生成 -->
+              </div>
+              <input id="inputMedCustom" type="text" placeholder="その他の薬名があれば入力" class="w-full px-3 py-2.5 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            </div>
+
+            <!-- きっかけ・メモ -->
+            <div class="space-y-2">
+              <label class="text-xs font-bold text-slate-600 dark:text-slate-300 block">きっかけ・メモ</label>
+              <div id="triggerChips" class="flex flex-wrap gap-1.5">
+                <!-- JSできっかけクイックタグを生成 -->
+              </div>
+              <textarea id="inputMemo" rows="2" placeholder="食事内容、痛む場所、いつから始まったかなど" class="w-full px-3 py-2.5 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- 保存ボタン（片手で押しやすい大型ボタン） -->
+        <button type="button" id="saveRecordBtn" class="w-full py-4 rounded-2xl bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-bold text-base shadow-md shadow-teal-600/20 transition flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          <span id="saveBtnText">この内容で記録する</span>
+        </button>
+
+        <!-- 直近の記録プレビュー（安心感のため最新1件をさりげなく表示） -->
+        <div id="latestRecordPreview" class="hidden pt-2">
+          <p class="text-[11px] font-semibold text-slate-400 dark:text-slate-500 mb-1.5">前回の記録</p>
+          <div id="latestRecordCard" class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 p-3 text-xs text-slate-600 dark:text-slate-300"></div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- タブ2: 履歴画面（カレンダー＆タイムライン） -->
+      <!-- ========================================== -->
+      <section id="view-history" class="hidden space-y-5">
+        <!-- 月間カレンダーカード -->
+        <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 p-4">
+          <div class="flex items-center justify-between mb-3">
+            <button type="button" id="calPrevBtn" class="p-2 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-700 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <div class="flex items-center gap-2">
+              <h2 id="calMonthTitle" class="text-sm font-bold">2026年 12月</h2>
+              <button type="button" id="calClearFilterBtn" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-100 text-teal-700 dark:bg-teal-900/60 dark:text-teal-300">
+                全表示に戻す
+              </button>
+            </div>
+            <button type="button" id="calNextBtn" class="p-2 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-700 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+          <!-- 曜日ヘッダー -->
+          <div class="grid grid-cols-7 text-center text-[11px] font-semibold text-slate-400 mb-1.5">
+            <div class="text-rose-400">日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div class="text-sky-400">土</div>
+          </div>
+          <!-- カレンダー日付グリッド -->
+          <div id="calendarGrid" class="grid grid-cols-7 gap-1 text-center"></div>
+          <!-- 凡例 -->
+          <div class="flex items-center justify-end gap-3 mt-3 pt-2 border-t border-slate-200/60 dark:border-slate-700/60 text-[10px] text-slate-400">
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>軽度</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>中度</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>重度</span>
+          </div>
+        </div>
+
+        <!-- タイムライン一覧 -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 id="timelineHeading" class="text-sm font-bold text-slate-700 dark:text-slate-200">記録一覧</h3>
+            <span id="timelineCount" class="text-xs text-slate-400">0件</span>
+          </div>
+          <div id="timelineList" class="space-y-3">
+            <!-- JSで記録カードを描画 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- タブ3: 診察用サマリー画面 -->
+      <!-- ========================================== -->
+      <section id="view-summary" class="hidden space-y-5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold">診察用サマリー</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">医師に見せたり問診票に転記できます</p>
+          </div>
+          <select id="summaryRangeSelect" class="text-xs font-semibold px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none">
+            <option value="3">過去3日間</option>
+            <option value="7" selected>過去7日間</option>
+            <option value="14">過去14日間</option>
+            <option value="30">過去30日間</option>
+            <option value="all">全期間</option>
+          </select>
+        </div>
+
+        <!-- 指標サマリーカード -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 p-3 text-center">
+            <div class="text-[11px] text-slate-400 font-medium">記録回数</div>
+            <div id="statCount" class="text-xl font-bold mt-0.5 text-slate-800 dark:text-slate-100">-</div>
+          </div>
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 p-3 text-center">
+            <div class="text-[11px] text-slate-400 font-medium">最高体温</div>
+            <div id="statMaxTemp" class="text-xl font-bold mt-0.5 text-rose-500">-</div>
+          </div>
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 p-3 text-center">
+            <div class="text-[11px] text-slate-400 font-medium">平均つらさ</div>
+            <div id="statAvgSev" class="text-xl font-bold mt-0.5 text-amber-500">-</div>
+          </div>
+        </div>
+
+        <!-- つらさ・体温 推移グラフ（レスポンシブSVG） -->
+        <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-slate-600 dark:text-slate-300">つらさ・体温の推移</h3>
+            <div class="flex items-center gap-3 text-[10px]">
+              <span class="flex items-center gap-1 text-teal-600 dark:text-teal-400"><span class="w-2.5 h-0.5 bg-teal-500 inline-block"></span>つらさ(1-5)</span>
+              <span class="flex items-center gap-1 text-rose-500"><span class="w-2.5 h-0.5 bg-rose-500 inline-block"></span>体温</span>
+            </div>
+          </div>
+          <div id="chartContainer" class="w-full h-44 flex items-center justify-center">
+            <!-- JSでSVGチャートを生成 -->
+          </div>
+        </div>
+
+        <!-- 頻出症状ランキング -->
+        <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 p-4 space-y-2.5">
+          <h3 class="text-xs font-bold text-slate-600 dark:text-slate-300">多かった症状</h3>
+          <div id="symptomRanking" class="space-y-2"></div>
+        </div>
+
+        <!-- 医師共有用テキスト＆コピー -->
+        <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-slate-600 dark:text-slate-300">問診・共有用テキスト</h3>
+            <button type="button" id="copySummaryBtn" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold active:scale-95 transition flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+              コピー
+            </button>
+          </div>
+          <pre id="doctorTextOutput" class="text-xs leading-relaxed whitespace-pre-wrap font-sans bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 max-h-60 overflow-y-auto"></pre>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- タブ4: 設定・カスタマイズ・バックアップ -->
+      <!-- ========================================== -->
+      <section id="view-settings" class="hidden space-y-5">
+        <h2 class="text-base font-bold">設定・データ管理</h2>
+
+        <!-- 症状プリセット管理 -->
+        <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold">症状タグのカスタマイズ</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">よく出る症状を追加・整理できます</p>
+          </div>
+          <div class="flex gap-2">
+            <input id="newSymptomInput" type="text" placeholder="例：偏頭痛、耳鳴り、息苦しさ" class="flex-1 px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <button type="button" id="addSymptomBtn" class="px-4 py-2 rounded-xl bg-teal-600 text-white text-sm font-bold active:scale-95 transition">追加</button>
+          </div>
+          <div id="settingsSymptomList" class="flex flex-wrap gap-1.5 pt-1"></div>
+        </div>
+
+        <!-- 薬プリセット管理 -->
+        <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold">よく飲む薬の登録</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">市販薬や処方薬を登録しておくと1タップで入力できます</p>
+          </div>
+          <div class="flex gap-2">
+            <input id="newMedInput" type="text" placeholder="例：ロキソニン、五苓散" class="flex-1 px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <button type="button" id="addMedBtn" class="px-4 py-2 rounded-xl bg-teal-600 text-white text-sm font-bold active:scale-95 transition">追加</button>
+          </div>
+          <div id="settingsMedList" class="flex flex-wrap gap-1.5 pt-1"></div>
+        </div>
+
+        <!-- バックアップ・書き出し -->
+        <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold">データ保存・バックアップ</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">データはこの端末のブラウザ内にのみ保存されます。定期的な書き出しをおすすめします。</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button type="button" id="exportJsonBtn" class="px-4 py-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4 text-teal-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              JSONでバックアップ
+            </button>
+            <button type="button" id="exportCsvBtn" class="px-4 py-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              CSVで書き出し
+            </button>
+          </div>
+          <div>
+            <label class="w-full px-4 py-3 rounded-xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-600 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4 text-sky-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              JSONファイルから復元（インポート）
+              <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden">
+            </label>
+          </div>
+        </div>
+
+        <!-- お試しサンプル＆リセット -->
+        <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 p-4 space-y-2.5">
+          <button type="button" id="loadSampleBtn" class="w-full py-2.5 rounded-xl bg-slate-200/70 dark:bg-slate-700/70 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+            動作イメージ確認用にサンプルデータを追加する
+          </button>
+          <button type="button" id="clearAllDataBtn" class="w-full py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition">
+            すべての記録を削除する
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ボトムナビゲーション（スマホ親指操作に最適化） -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30">
+      <div class="max-w-lg mx-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 grid grid-cols-4 gap-1 shadow-lg">
+        <button type="button" data-tab="record" class="nav-btn flex flex-col items-center justify-center py-2 rounded-xl text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/50 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          <span class="text-[11px] font-bold mt-0.5">記録</span>
+        </button>
+        <button type="button" data-tab="history" class="nav-btn flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 dark:text-slate-500 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          <span class="text-[11px] font-bold mt-0.5">履歴</span>
+        </button>
+        <button type="button" data-tab="summary" class="nav-btn flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 dark:text-slate-500 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          <span class="text-[11px] font-bold mt-0.5">診察用</span>
+        </button>
+        <button type="button" data-tab="settings" class="nav-btn flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 dark:text-slate-500 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span class="text-[11px] font-bold mt-0.5">設定</span>
+        </button>
+      </div>
+    </nav>
+
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-[-8px]">
+    <div id="toastInner" class="px-4 py-2.5 rounded-2xl bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold shadow-lg flex items-center gap-2 whitespace-nowrap">
+      <span id="toastMessage">保存しました</span>
+    </div>
+  </div>
+
+  <!-- 汎用確認モーダル（alert/confirmの代替） -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="w-full max-w-xs rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-4">
+      <div class="space-y-1.5">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-800 dark:text-slate-100">確認</h3>
+        <p id="modalMessage" class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">実行してもよろしいですか？</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" id="modalCancelBtn" class="py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300">
+          キャンセル
+        </button>
+        <button type="button" id="modalConfirmBtn" class="py-2.5 rounded-xl bg-rose-600 text-xs font-bold text-white">
+          削除する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * たいちょうログ - メインアプリケーションロジック
+     * すべてのデータは localStorage に保存し、オフライン・ブラウザ単体で完結します。
+     */
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. 定数・デフォルト設定
+      // ==========================================
+      const STORAGE_KEYS = {
+        RECORDS: 'taicholog_records_v1',
+        SYMPTOMS: 'taicholog_symptoms_v1',
+        MEDS: 'taicholog_meds_v1',
+        THEME: 'taicholog_theme_v1'
+      };
+
+      const DEFAULT_SYMPTOMS = [
+        '頭痛', 'だるさ・倦怠感', '微熱・発熱', '吐き気・胃もたれ',
+        '腹痛', 'めまい', '喉の痛み', '鼻水・くしゃみ',
+        '咳', '寒気', '肩こり・首痛', '不眠・寝不足'
+      ];
+
+      const DEFAULT_MEDS = [
+        'ロキソニン', 'カロナール', 'イブ', '胃薬', '総合感冒薬', '漢方薬'
+      ];
+
+      const DEFAULT_TRIGGERS = [
+        '天気・気圧', '睡眠不足', '疲れ・ストレス', '冷え', '食後', '生理関連'
+      ];
+
+      // つらさ5段階定義（色とラベル）
+      const SEVERITY_LEVELS = [
+        { level: 1, short: '軽い', label: '1: 少し違和感', color: 'emerald', dotClass: 'bg-emerald-400', badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200', activeClass: 'bg-emerald-500 text-white border-emerald-500 shadow-emerald-500/30' },
+        { level: 2, short: 'やや', label: '2: やや不調', color: 'lime', dotClass: 'bg-lime-400', badgeClass: 'bg-lime-100 text-lime-800 dark:bg-lime-900/50 dark:text-lime-200', activeClass: 'bg-lime-500 text-white border-lime-500 shadow-lime-500/30' },
+        { level: 3, short: 'つらい', label: '3: つらい', color: 'amber', dotClass: 'bg-amber-400', badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200', activeClass: 'bg-amber-500 text-white border-amber-500 shadow-amber-500/30' },
+        { level: 4, short: 'かなり', label: '4: かなりつらい', color: 'orange', dotClass: 'bg-orange-500', badgeClass: 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-200', activeClass: 'bg-orange-500 text-white border-orange-500 shadow-orange-500/30' },
+        { level: 5, short: '限界', label: '5: 動けない', color: 'rose', dotClass: 'bg-rose-500', badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200', activeClass: 'bg-rose-600 text-white border-rose-600 shadow-rose-600/30' }
+      ];
+
+      // ==========================================
+      // 2. アプリ状態管理
+      // ==========================================
+      const state = {
+        activeTab: 'record',
+        records: [],
+        symptomsList: [],
+        medsList: [],
+        // フォーム入力状態
+        editingId: null,
+        severity: 3,
+        selectedSymptoms: new Set(),
+        selectedMeds: new Set(),
+        detailsOpen: false,
+        useTemp: false,
+        // 履歴カレンダー状態
+        calYear: new Date().getFullYear(),
+        calMonth: new Date().getMonth(), // 0-11
+        selectedDateFilter: null, // 'YYYY-MM-DD' または null
+        // モーダルコールバック
+        modalCallback: null
+      };
+
+      // ==========================================
+      // 3. ストレージ操作（try/catchで安全に処理）
+      // ==========================================
+      function loadData() {
+        try {
+          const rawRecords = localStorage.getItem(STORAGE_KEYS.RECORDS);
+          state.records = rawRecords ? JSON.parse(rawRecords) : [];
+          if (!Array.isArray(state.records)) state.records = [];
+        } catch (e) {
+          console.error('記録データの読み込みに失敗しました:', e);
+          state.records = [];
+        }
+
+        try {
+          const rawSymptoms = localStorage.getItem(STORAGE_KEYS.SYMPTOMS);
+          state.symptomsList = rawSymptoms ? JSON.parse(rawSymptoms) : [...DEFAULT_SYMPTOMS];
+          if (!Array.isArray(state.symptomsList) || state.symptomsList.length === 0) {
+            state.symptomsList = [...DEFAULT_SYMPTOMS];
+          }
+        } catch (e) {
+          state.symptomsList = [...DEFAULT_SYMPTOMS];
+        }
+
+        try {
+          const rawMeds = localStorage.getItem(STORAGE_KEYS.MEDS);
+          state.medsList = rawMeds ? JSON.parse(rawMeds) : [...DEFAULT_MEDS];
+          if (!Array.isArray(state.medsList)) state.medsList = [...DEFAULT_MEDS];
+        } catch (e) {
+          state.medsList = [...DEFAULT_MEDS];
+        }
+      }
+
+      function saveRecords() {
+        try {
+          // 日時の新しい順にソートして保存
+          state.records.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+          localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(state.records));
+        } catch (e) {
+          console.error('記録の保存に失敗しました:', e);
+          showToast('保存容量が不足しているため保存できませんでした');
+        }
+      }
+
+      function savePresets() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.SYMPTOMS, JSON.stringify(state.symptomsList));
+          localStorage.setItem(STORAGE_KEYS.MEDS, JSON.stringify(state.medsList));
+        } catch (e) {
+          console.error('設定の保存に失敗しました:', e);
+        }
+      }
+
+      // ==========================================
+      // 4. ユーティリティ関数
+      // ==========================================
+      function toLocalDatetimeInputValue(date) {
+        const d = new Date(date);
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function toDateKey(dateStr) {
+        const d = new Date(dateStr);
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      }
+
+      function formatDisplayDateTime(dateStr) {
+        const d = new Date(dateStr);
+        const days = ['日', '月', '火', '水', '木', '金', '土'];
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getMonth() + 1}/${d.getDate()}(${days[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function getSeverityMeta(level) {
+        return SEVERITY_LEVELS.find(s => s.level === Number(level)) || SEVERITY_LEVELS[2];
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      let toastTimer = null;
+      function showToast(message) {
+        const toast = document.getElementById('toast');
+        const msgEl = document.getElementById('toastMessage');
+        msgEl.textContent = message;
+        toast.classList.remove('opacity-0', 'translate-y-[-8px]');
+        toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-[-8px]');
+          toast.classList.remove('opacity-100', 'translate-y-0');
+        }, 2300);
+      }
+
+      function openConfirmModal(title, message, confirmLabel, onConfirm) {
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalMessage').textContent = message;
+        document.getElementById('modalConfirmBtn').textContent = confirmLabel || '実行';
+        state.modalCallback = onConfirm;
+        const modal = document.getElementById('confirmModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeConfirmModal() {
+        const modal = document.getElementById('confirmModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        state.modalCallback = null;
+      }
+
+      // ==========================================
+      // 5. テーマ制御（ライト／ダーク）
+      // ==========================================
+      function initTheme() {
+        const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === 'dark' || (!saved && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }
+
+      function toggleTheme() {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+        // グラフ等の再描画が必要なら反映
+        if (state.activeTab === 'summary') renderSummary();
+      }
+
+      // ==========================================
+      // 6. タブ切り替え
+      // ==========================================
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        const views = ['record', 'history', 'summary', 'settings'];
+        views.forEach(v => {
+          const el = document.getElementById(`view-${v}`);
+          if (v === tabName) el.classList.remove('hidden');
+          else el.classList.add('hidden');
+        });
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const isTarget = btn.dataset.tab === tabName;
+          if (isTarget) {
+            btn.classList.add('text-teal-600', 'dark:text-teal-400', 'bg-teal-50', 'dark:bg-teal-950/50');
+            btn.classList.remove('text-slate-400', 'dark:text-slate-500');
+          } else {
+            btn.classList.remove('text-teal-600', 'dark:text-teal-400', 'bg-teal-50', 'dark:bg-teal-950/50');
+            btn.classList.add('text-slate-400', 'dark:text-slate-500');
+          }
+        });
+
+        // 画面遷移時に最新状態を描画
+        if (tabName === 'record') {
+          if (!state.editingId) {
+            document.getElementById('inputDatetime').value = toLocalDatetimeInputValue(new Date());
+          }
+          renderLatestPreview();
+        } else if (tabName === 'history') {
+          renderCalendar();
+          renderTimeline();
+        } else if (tabName === 'summary') {
+          renderSummary();
+        } else if (tabName === 'settings') {
+          renderSettingsLists();
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // ==========================================
+      // 7. 記録画面のレンダリング＆操作
+      // ==========================================
+      function renderSeverityButtons() {
+        const container = document.getElementById('severityButtons');
+        container.innerHTML = '';
+        SEVERITY_LEVELS.forEach(item => {
+          const isSelected = state.severity === item.level;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `py-3 px-1 rounded-2xl border text-center transition active:scale-95 flex flex-col items-center justify-center gap-0.5 ${
+            isSelected
+              ? `${item.activeClass} shadow-md font-bold`
+              : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+          }`;
+          btn.innerHTML = `
+            <span class="text-lg leading-none font-bold">${item.level}</span>
+            <span class="text-[10px] leading-tight mt-0.5">${item.short}</span>
+          `;
+          btn.addEventListener('click', () => {
+            state.severity = item.level;
+            renderSeverityButtons();
+          });
+          container.appendChild(btn);
+        });
+
+        const meta = getSeverityMeta(state.severity);
+        const labelEl = document.getElementById('severityLabel');
+        labelEl.textContent = meta.label;
+        labelEl.className = `text-xs font-semibold px-2.5 py-0.5 rounded-full ${meta.badgeClass}`;
+      }
+
+      function renderSymptomChips() {
+        const container = document.getElementById('symptomChips');
+        container.innerHTML = '';
+        state.symptomsList.forEach(sym => {
+          const active = state.selectedSymptoms.has(sym);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `px-3.5 py-2.5 rounded-2xl text-xs font-bold border transition active:scale-95 ${
+            active
+              ? 'bg-teal-600 text-white border-teal-600 shadow-sm shadow-teal-600/20'
+              : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-teal-400'
+          }`;
+          btn.textContent = sym;
+          btn.addEventListener('click', () => {
+            if (state.selectedSymptoms.has(sym)) state.selectedSymptoms.delete(sym);
+            else state.selectedSymptoms.add(sym);
+            renderSymptomChips();
+          });
+          container.appendChild(btn);
+        });
+
+        const countEl = document.getElementById('selectedSymptomCount');
+        const count = state.selectedSymptoms.size;
+        countEl.textContent = count > 0 ? `${count}件選択中` : '未選択';
+        countEl.className = count > 0 ? 'text-xs font-bold text-teal-600 dark:text-teal-400' : 'text-xs text-slate-400 dark:text-slate-500';
+      }
+
+      function renderMedAndTriggerChips() {
+        // 薬プリセット
+        const medContainer = document.getElementById('medChips');
+        medContainer.innerHTML = '';
+        state.medsList.forEach(med => {
+          const active = state.selectedMeds.has(med);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 ${
+            active
+              ? 'bg-indigo-600 text-white border-indigo-600'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+          }`;
+          btn.textContent = med;
+          btn.addEventListener('click', () => {
+            if (state.selectedMeds.has(med)) state.selectedMeds.delete(med);
+            else state.selectedMeds.add(med);
+            renderMedAndTriggerChips();
+            updateDetailsBadge();
+          });
+          medContainer.appendChild(btn);
+        });
+
+        // きっかけクイックタグ（押すとメモに追記）
+        const trigContainer = document.getElementById('triggerChips');
+        trigContainer.innerHTML = '';
+        DEFAULT_TRIGGERS.forEach(tr => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 active:scale-95 transition';
+          btn.textContent = `+ ${tr}`;
+          btn.addEventListener('click', () => {
+            const memo = document.getElementById('inputMemo');
+            const current = memo.value.trim();
+            if (!current.includes(tr)) {
+              memo.value = current ? `${current} / ${tr}` : tr;
+              updateDetailsBadge();
+            }
+          });
+          trigContainer.appendChild(btn);
+        });
+      }
+
+      function setDetailsOpen(open) {
+        state.detailsOpen = open;
+        const panel = document.getElementById('detailsPanel');
+        const chevron = document.getElementById('detailsChevron');
+        if (open) {
+          panel.classList.remove('hidden');
+          chevron.classList.add('rotate-180');
+        } else {
+          panel.classList.add('hidden');
+          chevron.classList.remove('rotate-180');
+        }
+      }
+
+      function updateTempToggleUI() {
+        const controls = document.getElementById('tempControls');
+        if (state.useTemp) {
+          controls.classList.remove('opacity-40', 'pointer-events-none');
+        } else {
+          controls.classList.add('opacity-40', 'pointer-events-none');
+        }
+        updateDetailsBadge();
+      }
+
+      function updateDetailsBadge() {
+        const badge = document.getElementById('detailsBadge');
+        const hasMedCustom = document.getElementById('inputMedCustom').value.trim().length > 0;
+        const hasMemo = document.getElementById('inputMemo').value.trim().length > 0;
+        const hasAny = state.useTemp || state.selectedMeds.size > 0 || hasMedCustom || hasMemo;
+        if (hasAny) badge.classList.remove('hidden');
+        else badge.classList.add('hidden');
+      }
+
+      function resetForm() {
+        state.editingId = null;
+        state.severity = 3;
+        state.selectedSymptoms.clear();
+        state.selectedMeds.clear();
+        state.useTemp = false;
+
+        document.getElementById('editBanner').classList.add('hidden');
+        document.getElementById('saveBtnText').textContent = 'この内容で記録する';
+        document.getElementById('inputDatetime').value = toLocalDatetimeInputValue(new Date());
+        document.getElementById('useTempToggle').checked = false;
+        document.getElementById('inputTemp').value = '36.8';
+        document.getElementById('inputMedCustom').value = '';
+        document.getElementById('inputMemo').value = '';
+
+        setDetailsOpen(false);
+        updateTempToggleUI();
+        renderSeverityButtons();
+        renderSymptomChips();
+        renderMedAndTriggerChips();
+        renderLatestPreview();
+      }
+
+      function handleSaveRecord() {
+        const dtVal = document.getElementById('inputDatetime').value;
+        const timestamp = dtVal ? new Date(dtVal).toISOString() : new Date().toISOString();
+
+        let temp = null;
+        if (state.useTemp) {
+          const parsed = parseFloat(document.getElementById('inputTemp').value);
+          if (!isNaN(parsed) && parsed >= 34.0 && parsed <= 43.0) {
+            temp = Math.round(parsed * 10) / 10;
+          }
+        }
+
+        const meds = Array.from(state.selectedMeds);
+        const customMed = document.getElementById('inputMedCustom').value.trim();
+        if (customMed) meds.push(customMed);
+
+        const memo = document.getElementById('inputMemo').value.trim();
+        const symptoms = Array.from(state.selectedSymptoms);
+
+        if (state.editingId) {
+          const idx = state.records.findIndex(r => r.id === state.editingId);
+          if (idx !== -1) {
+            state.records[idx] = {
+              ...state.records[idx],
+              timestamp,
+              severity: state.severity,
+              symptoms,
+              temp,
+              meds,
+              memo
+            };
+          }
+          saveRecords();
+          resetForm();
+          showToast('記録を更新しました');
+        } else {
+          const newRecord = {
+            id: 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            timestamp,
+            severity: state.severity,
+            symptoms,
+            temp,
+            meds,
+            memo
+          };
+          state.records.unshift(newRecord);
+          saveRecords();
+          resetForm();
+          showToast('体調を記録しました');
+        }
+      }
+
+      function startEditRecord(id) {
+        const rec = state.records.find(r => r.id === id);
+        if (!rec) return;
+
+        state.editingId = rec.id;
+        state.severity = rec.severity;
+        state.selectedSymptoms = new Set(rec.symptoms || []);
+        // プリセットにない症状でも編集できるよう一時的に含める
+        (rec.symptoms || []).forEach(s => {
+          if (!state.symptomsList.includes(s)) state.symptomsList.push(s);
+        });
+
+        state.selectedMeds = new Set();
+        const customMeds = [];
+        (rec.meds || []).forEach(m => {
+          if (state.medsList.includes(m)) state.selectedMeds.add(m);
+          else customMeds.push(m);
+        });
+
+        document.getElementById('inputDatetime').value = toLocalDatetimeInputValue(rec.timestamp);
+        document.getElementById('inputMedCustom').value = customMeds.join(', ');
+        document.getElementById('inputMemo').value = rec.memo || '';
+
+        if (rec.temp !== null && rec.temp !== undefined) {
+          state.useTemp = true;
+          document.getElementById('useTempToggle').checked = true;
+          document.getElementById('inputTemp').value = rec.temp.toFixed(1);
+        } else {
+          state.useTemp = false;
+          document.getElementById('useTempToggle').checked = false;
+        }
+
+        const hasDetails = state.useTemp || (rec.meds && rec.meds.length > 0) || Boolean(rec.memo);
+        setDetailsOpen(hasDetails);
+        updateTempToggleUI();
+        renderSeverityButtons();
+        renderSymptomChips();
+        renderMedAndTriggerChips();
+
+        document.getElementById('editBanner').classList.remove('hidden');
+        document.getElementById('saveBtnText').textContent = '変更を保存する';
+        switchTab('record');
+      }
+
+      function renderLatestPreview() {
+        const wrapper = document.getElementById('latestRecordPreview');
+        const card = document.getElementById('latestRecordCard');
+        if (state.records.length === 0 || state.editingId) {
+          wrapper.classList.add('hidden');
+          return;
+        }
+        const latest = state.records[0];
+        const meta = getSeverityMeta(latest.severity);
+        wrapper.classList.remove('hidden');
+        const symText = latest.symptoms && latest.symptoms.length > 0 ? latest.symptoms.join('・') : '症状タグなし';
+        const tempText = latest.temp ? ` / ${latest.temp.toFixed(1)}℃` : '';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-slate-700 dark:text-slate-200">${formatDisplayDateTime(latest.timestamp)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${meta.badgeClass}">${meta.label}</span>
+          </div>
+          <div class="mt-1 truncate text-slate-500 dark:text-slate-400">${escapeHtml(symText)}${tempText}</div>
+        `;
+      }
+
+      // ==========================================
+      // 8. 履歴画面（カレンダー＆タイムライン）
+      // ==========================================
+      function renderCalendar() {
+        const year = state.calYear;
+        const month = state.calMonth;
+        document.getElementById('calMonthTitle').textContent = `${year}年 ${month + 1}月`;
+
+        const clearBtn = document.getElementById('calClearFilterBtn');
+        if (state.selectedDateFilter) clearBtn.classList.remove('hidden');
+        else clearBtn.classList.add('hidden');
+
+        // 日付ごとの最大つらさ度を集計
+        const dayMaxSeverity = {};
+        state.records.forEach(r => {
+          const key = toDateKey(r.timestamp);
+          if (!dayMaxSeverity[key] || r.severity > dayMaxSeverity[key]) {
+            dayMaxSeverity[key] = r.severity;
+          }
+        });
+
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const todayKey = toDateKey(new Date());
+        const grid = document.getElementById('calendarGrid');
+        grid.innerHTML = '';
+
+        for (let i = 0; i < firstDay; i++) {
+          const empty = document.createElement('div');
+          empty.className = 'h-10';
+          grid.appendChild(empty);
+        }
+
+        const pad = n => String(n).padStart(2, '0');
+        for (let day = 1; day <= daysInMonth; day++) {
+          const key = `${year}-${pad(month + 1)}-${pad(day)}`;
+          const maxSev = dayMaxSeverity[key];
+          const isSelected = state.selectedDateFilter === key;
+          const isToday = key === todayKey;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `h-10 rounded-xl flex flex-col items-center justify-center relative transition active:scale-95 ${
+            isSelected
+              ? 'bg-teal-600 text-white font-bold shadow-sm'
+              : isToday
+                ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 font-bold'
+                : 'hover:bg-slate-200/60 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-300'
+          }`;
+
+          let dotHtml = '<span class="w-1.5 h-1.5 mt-0.5 rounded-full opacity-0"></span>';
+          if (maxSev) {
+            const dotColor = maxSev <= 2 ? 'bg-emerald-400' : maxSev === 3 ? 'bg-amber-400' : 'bg-rose-500';
+            dotHtml = `<span class="w-1.5 h-1.5 mt-0.5 rounded-full ${isSelected ? 'bg-white' : dotColor}"></span>`;
+          }
+
+          btn.innerHTML = `<span class="text-xs leading-none">${day}</span>${dotHtml}`;
+          btn.addEventListener('click', () => {
+            state.selectedDateFilter = (state.selectedDateFilter === key) ? null : key;
+            renderCalendar();
+            renderTimeline();
+          });
+          grid.appendChild(btn);
+        }
+      }
+
+      function renderTimeline() {
+        const list = document.getElementById('timelineList');
+        const heading = document.getElementById('timelineHeading');
+        const countEl = document.getElementById('timelineCount');
+
+        const filtered = state.selectedDateFilter
+          ? state.records.filter(r => toDateKey(r.timestamp) === state.selectedDateFilter)
+          : state.records;
+
+        heading.textContent = state.selectedDateFilter
+          ? `${state.selectedDateFilter.replace(/-/g, '/')} の記録`
+          : 'すべての記録';
+        countEl.textContent = `${filtered.length}件`;
+
+        if (filtered.length === 0) {
+          list.innerHTML = `
+            <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700 p-8 text-center space-y-2">
+              <p class="text-sm font-bold text-slate-500 dark:text-slate-400">記録がありません</p>
+              <p class="text-xs text-slate-400 dark:text-slate-500">「記録」タブから体調をサッと残せます</p>
+            </div>
+          `;
+          return;
+        }
+
+        list.innerHTML = '';
+        filtered.forEach(rec => {
+          const meta = getSeverityMeta(rec.severity);
+          const card = document.createElement('div');
+          card.className = 'rounded-2xl bg-white dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 p-4 space-y-2.5 shadow-xs';
+
+          const symptomsHtml = (rec.symptoms && rec.symptoms.length > 0)
+            ? `<div class="flex flex-wrap gap-1.5">${rec.symptoms.map(s => `<span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold">${escapeHtml(s)}</span>`).join('')}</div>`
+            : '';
+
+          const detailsParts = [];
+          if (rec.temp !== null && rec.temp !== undefined) {
+            const highFever = rec.temp >= 37.5 ? 'text-rose-500 font-bold' : 'text-slate-700 dark:text-slate-200 font-bold';
+            detailsParts.push(`<span class="inline-flex items-center gap-1 ${highFever}">🌡️ ${rec.temp.toFixed(1)}℃</span>`);
+          }
+          if (rec.meds && rec.meds.length > 0) {
+            detailsParts.push(`<span class="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-300 font-medium">💊 ${escapeHtml(rec.meds.join('・'))}</span>`);
+          }
+
+          const detailsHtml = detailsParts.length > 0
+            ? `<div class="flex flex-wrap items-center gap-3 text-xs pt-0.5">${detailsParts.join('')}</div>`
+            : '';
+
+          const memoHtml = rec.memo
+            ? `<p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/60 rounded-xl p-2.5">${escapeHtml(rec.memo)}</p>`
+            : '';
+
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-700 dark:text-slate-200">${formatDisplayDateTime(rec.timestamp)}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${meta.badgeClass}">${meta.label}</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" data-edit="${rec.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-teal-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition" aria-label="編集">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                </button>
+                <button type="button" data-delete="${rec.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition" aria-label="削除">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+            </div>
+            ${symptomsHtml}
+            ${detailsHtml}
+            ${memoHtml}
+          `;
+
+          card.querySelector('[data-edit]').addEventListener('click', () => startEditRecord(rec.id));
+          card.querySelector('[data-delete]').addEventListener('click', () => {
+            openConfirmModal(
+              '記録を削除',
+              `${formatDisplayDateTime(rec.timestamp)} の記録を削除しますか？`,
+              '削除する',
+              () => {
+                state.records = state.records.filter(item => item.id !== rec.id);
+                saveRecords();
+                renderCalendar();
+                renderTimeline();
+                showToast('削除しました');
+              }
+            );
+          });
+
+          list.appendChild(card);
+        });
+      }
+
+      // ==========================================
+      // 9. 診察用サマリー画面（統計・SVGグラフ・問診テキスト）
+      // ==========================================
+      function renderSummary() {
+        const rangeVal = document.getElementById('summaryRangeSelect').value;
+        const now = new Date();
+        let targetRecords = [...state.records];
+
+        if (rangeVal !== 'all') {
+          const days = parseInt(rangeVal, 10);
+          const cutoff = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+          targetRecords = targetRecords.filter(r => new Date(r.timestamp) >= cutoff);
+        }
+
+        // 基本統計
+        document.getElementById('statCount').textContent = `${targetRecords.length}回`;
+
+        const temps = targetRecords.map(r => r.temp).filter(t => t !== null && t !== undefined);
+        document.getElementById('statMaxTemp').textContent = temps.length > 0 ? `${Math.max(...temps).toFixed(1)}℃` : '-';
+
+        if (targetRecords.length > 0) {
+          const avgSev = targetRecords.reduce((acc, r) => acc + r.severity, 0) / targetRecords.length;
+          document.getElementById('statAvgSev').textContent = avgSev.toFixed(1);
+        } else {
+          document.getElementById('statAvgSev').textContent = '-';
+        }
+
+        // 頻出症状ランキング
+        const symMap = {};
+        targetRecords.forEach(r => {
+          (r.symptoms || []).forEach(s => {
+            symMap[s] = (symMap[s] || 0) + 1;
+          });
+        });
+        const sortedSyms = Object.entries(symMap).sort((a, b) => b[1] - a[1]).slice(0, 6);
+        const rankContainer = document.getElementById('symptomRanking');
+        if (sortedSyms.length === 0) {
+          rankContainer.innerHTML = '<p class="text-xs text-slate-400">この期間の症状データはありません</p>';
+        } else {
+          const maxCount = sortedSyms[0][1];
+          rankContainer.innerHTML = sortedSyms.map(([name, cnt]) => {
+            const pct = Math.max(12, Math.round((cnt / maxCount) * 100));
+            return `
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="font-semibold text-slate-700 dark:text-slate-200">${escapeHtml(name)}</span>
+                  <span class="font-bold text-teal-600 dark:text-teal-400">${cnt}回</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-200/70 dark:bg-slate-700 overflow-hidden">
+                  <div class="h-full rounded-full bg-teal-500" style="width: ${pct}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // 推移SVGグラフ描画（古い順）
+        renderTrendChart([...targetRecords].reverse());
+
+        // 医師共有用テキスト生成
+        const outputEl = document.getElementById('doctorTextOutput');
+        if (targetRecords.length === 0) {
+          outputEl.textContent = '対象期間の記録がありません。';
+        } else {
+          const rangeLabel = rangeVal === 'all' ? '全期間' : `過去${rangeVal}日間`;
+          const chronological = [...targetRecords].reverse();
+          const lines = [];
+          lines.push(`【体調記録サマリー（${rangeLabel}）】`);
+          lines.push(`記録数: ${targetRecords.length}件 / 最高体温: ${temps.length ? Math.max(...temps).toFixed(1) + '℃' : '記録なし'}`);
+          if (sortedSyms.length > 0) {
+            lines.push(`主な症状: ${sortedSyms.map(([n, c]) => `${n}(${c}回)`).join('、')}`);
+          }
+          lines.push('');
+          lines.push('■ 経過メモ');
+          chronological.forEach(r => {
+            const dt = formatDisplayDateTime(r.timestamp);
+            const parts = [`つらさ${r.severity}/5`];
+            if (r.temp) parts.push(`${r.temp.toFixed(1)}℃`);
+            if (r.symptoms && r.symptoms.length) parts.push(r.symptoms.join('・'));
+            if (r.meds && r.meds.length) parts.push(`薬:${r.meds.join(',')}`);
+            if (r.memo) parts.push(`(${r.memo})`);
+            lines.push(`・${dt} ${parts.join(' / ')}`);
+          });
+          outputEl.textContent = lines.join('\n');
+        }
+      }
+
+      function renderTrendChart(chronologicalRecords) {
+        const container = document.getElementById('chartContainer');
+        if (chronologicalRecords.length === 0) {
+          container.innerHTML = '<p class="text-xs text-slate-400">記録が1件以上あるとグラフが表示されます</p>';
+          return;
+        }
+
+        // 直近最大15ポイントを表示してスマホ画面で見やすく保つ
+        const data = chronologicalRecords.slice(-15);
+        const width = 340;
+        const height = 160;
+        const padLeft = 26;
+        const padRight = 32;
+        const padTop = 16;
+        const padBottom = 26;
+        const plotW = width - padLeft - padRight;
+        const plotH = height - padTop - padBottom;
+
+        const isDark = document.documentElement.classList.contains('dark');
+        const gridColor = isDark ? '#334155' : '#e2e8f0';
+        const textColor = isDark ? '#94a3b8' : '#64748b';
+
+        const getX = (i) => data.length === 1 ? padLeft + plotW / 2 : padLeft + (i / (data.length - 1)) * plotW;
+        // つらさ度 1〜5 -> Y座標
+        const getSevY = (sev) => padTop + plotH - ((sev - 1) / 4) * plotH;
+        // 体温 35.5〜40.0 -> Y座標
+        const getTempY = (t) => {
+          const clamped = Math.min(40.0, Math.max(35.5, t));
+          return padTop + plotH - ((clamped - 35.5) / 4.5) * plotH;
+        };
+
+        // つらさライン
+        const sevPoints = data.map((d, i) => `${getX(i).toFixed(1)},${getSevY(d.severity).toFixed(1)}`).join(' ');
+        // 体温ライン（体温があるデータのみ結ぶ）
+        const tempCoords = data
+          .map((d, i) => d.temp ? { x: getX(i), y: getTempY(d.temp), val: d.temp } : null)
+          .filter(Boolean);
+        const tempPath = tempCoords.map((p, idx) => `${idx === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+
+        // X軸ラベル（最初・中間・最後）
+        const labelIndices = new Set([0, data.length - 1]);
+        if (data.length >= 5) labelIndices.add(Math.floor(data.length / 2));
+
+        let svg = `<svg viewBox="0 0 ${width} ${height}" class="w-full h-full overflow-visible">`;
+
+        // 横グリッド線（つらさ1, 3, 5）
+        [1, 3, 5].forEach(lvl => {
+          const y = getSevY(lvl);
+          svg += `<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="${gridColor}" stroke-dasharray="3,3" stroke-width="1"/>`;
+          svg += `<text x="${padLeft - 6}" y="${y + 3}" text-anchor="end" fill="${textColor}" font-size="9">${lvl}</text>`;
+        });
+
+        // 右軸の体温目安（36℃, 38℃, 40℃）
+        [36, 38, 40].forEach(t => {
+          const y = getTempY(t);
+          svg += `<text x="${width - padRight + 5}" y="${y + 3}" text-anchor="start" fill="#f43f5e" font-size="8.5" opacity="0.8">${t}℃</text>`;
+        });
+
+        // つらさ折れ線
+        if (data.length > 1) {
+          svg += `<polyline fill="none" stroke="#14b8a6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${sevPoints}"/>`;
+        }
+        data.forEach((d, i) => {
+          svg += `<circle cx="${getX(i).toFixed(1)}" cy="${getSevY(d.severity).toFixed(1)}" r="3.5" fill="#14b8a6" stroke="${isDark ? '#0f172a' : '#ffffff'}" stroke-width="1.5"/>`;
+        });
+
+        // 体温折れ線
+        if (tempCoords.length > 1) {
+          svg += `<path d="${tempPath}" fill="none" stroke="#f43f5e" stroke-width="2" stroke-dasharray="4,2" stroke-linecap="round" stroke-linejoin="round"/>`;
+        }
+        tempCoords.forEach(p => {
+          svg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="#f43f5e" stroke="${isDark ? '#0f172a' : '#ffffff'}" stroke-width="1.2"/>`;
+        });
+
+        // X軸日付ラベル
+        labelIndices.forEach(idx => {
+          const d = new Date(data[idx].timestamp);
+          const lbl = `${d.getMonth() + 1}/${d.getDate()}`;
+          svg += `<text x="${getX(idx).toFixed(1)}" y="${height - 6}" text-anchor="middle" fill="${textColor}" font-size="9">${lbl}</text>`;
+        });
+
+        svg += '</svg>';
+        container.innerHTML = svg;
+      }
+
+      // クリップボードコピー（iFrame互換のexecCommand使用）
+      function copySummaryText() {
+        const text = document.getElementById('doctorTextOutput').textContent;
+        if (!text) return;
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast('問診用テキストをコピーしました');
+        } catch (err) {
+          showToast('コピーに失敗しました');
+        }
+        document.body.removeChild(textarea);
+      }
+
+      // ==========================================
+      // 10. 設定・バックアップ機能
+      // ==========================================
+      function renderSettingsLists() {
+        const symList = document.getElementById('settingsSymptomList');
+        symList.innerHTML = '';
+        state.symptomsList.forEach(sym => {
+          const chip = document.createElement('span');
+          chip.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium';
+          chip.innerHTML = `
+            <span>${escapeHtml(sym)}</span>
+            <button type="button" class="text-slate-400 hover:text-rose-500 font-bold leading-none px-0.5" aria-label="削除">×</button>
+          `;
+          chip.querySelector('button').addEventListener('click', () => {
+            if (state.symptomsList.length <= 1) {
+              showToast('症状タグは1つ以上必要です');
+              return;
+            }
+            state.symptomsList = state.symptomsList.filter(s => s !== sym);
+            state.selectedSymptoms.delete(sym);
+            savePresets();
+            renderSettingsLists();
+            renderSymptomChips();
+          });
+          symList.appendChild(chip);
+        });
+
+        const medList = document.getElementById('settingsMedList');
+        medList.innerHTML = '';
+        state.medsList.forEach(med => {
+          const chip = document.createElement('span');
+          chip.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium';
+          chip.innerHTML = `
+            <span>${escapeHtml(med)}</span>
+            <button type="button" class="text-slate-400 hover:text-rose-500 font-bold leading-none px-0.5" aria-label="削除">×</button>
+          `;
+          chip.querySelector('button').addEventListener('click', () => {
+            state.medsList = state.medsList.filter(m => m !== med);
+            state.selectedMeds.delete(med);
+            savePresets();
+            renderSettingsLists();
+            renderMedAndTriggerChips();
+          });
+          medList.appendChild(chip);
+        });
+      }
+
+      function downloadFile(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function exportJson() {
+        const payload = {
+          app: 'taicholog',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          records: state.records,
+          symptomsList: state.symptomsList,
+          medsList: state.medsList
+        };
+        const dateStr = toDateKey(new Date()).replace(/-/g, '');
+        downloadFile(JSON.stringify(payload, null, 2), `taicholog_backup_${dateStr}.json`, 'application/json');
+        showToast('JSONバックアップを保存しました');
+      }
+
+      function exportCsv() {
+        if (state.records.length === 0) {
+          showToast('書き出す記録がありません');
+          return;
+        }
+        const headers = ['日時', 'つらさ(1-5)', '症状', '体温(℃)', '服用した薬', 'メモ'];
+        const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const rows = state.records.map(r => [
+          toLocalDatetimeInputValue(r.timestamp).replace('T', ' '),
+          r.severity,
+          (r.symptoms || []).join(' / '),
+          r.temp !== null && r.temp !== undefined ? r.temp.toFixed(1) : '',
+          (r.meds || []).join(' / '),
+          r.memo || ''
+        ].map(csvEscape).join(','));
+
+        // Excel文字化け防止のためBOM付きUTF-8で出力
+        const bom = '\uFEFF';
+        const csvContent = bom + [headers.map(csvEscape).join(','), ...rows].join('\r\n');
+        const dateStr = toDateKey(new Date()).replace(/-/g, '');
+        downloadFile(csvContent, `taicholog_${dateStr}.csv`, 'text/csv;charset=utf-8;');
+        showToast('CSVファイルを書き出しました');
+      }
+
+      function handleImportJson(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            if (!parsed || !Array.isArray(parsed.records)) {
+              showToast('ファイル形式が正しくありません');
+              return;
+            }
+            openConfirmModal(
+              'データを復元',
+              `読み込んだ ${parsed.records.length} 件の記録を現在のデータと統合（重複除外）しますか？`,
+              '復元する',
+              () => {
+                const existingIds = new Set(state.records.map(r => r.id));
+                let added = 0;
+                parsed.records.forEach(rec => {
+                  if (rec && rec.id && !existingIds.has(rec.id)) {
+                    state.records.push(rec);
+                    added++;
+                  }
+                });
+                if (Array.isArray(parsed.symptomsList) && parsed.symptomsList.length) {
+                  state.symptomsList = Array.from(new Set([...state.symptomsList, ...parsed.symptomsList]));
+                }
+                if (Array.isArray(parsed.medsList)) {
+                  state.medsList = Array.from(new Set([...state.medsList, ...parsed.medsList]));
+                }
+                saveRecords();
+                savePresets();
+                renderSymptomChips();
+                renderMedAndTriggerChips();
+                renderSettingsLists();
+                showToast(`${added}件の記録を復元しました`);
+              }
+            );
+          } catch (err) {
+            showToast('JSONの読み込みに失敗しました');
+          }
+          event.target.value = '';
+        };
+        reader.readAsText(file);
+      }
+
+      function loadSampleData() {
+        const now = Date.now();
+        const hour = 3600 * 1000;
+        const samples = [
+          { id: 'sample_1', timestamp: new Date(now - 96 * hour).toISOString(), severity: 2, symptoms: ['喉の痛み', 'だるさ・倦怠感'], temp: 36.9, meds: [], memo: '夕方から喉に違和感 / 睡眠不足' },
+          { id: 'sample_2', timestamp: new Date(now - 72 * hour).toISOString(), severity: 4, symptoms: ['微熱・発熱', '頭痛', '寒気', 'だるさ・倦怠感'], temp: 38.1, meds: ['カロナール'], memo: '朝起きて強い寒気あり。水分をとって安静' },
+          { id: 'sample_3', timestamp: new Date(now - 48 * hour).toISOString(), severity: 3, symptoms: ['微熱・発熱', '咳', '鼻水・くしゃみ'], temp: 37.4, meds: ['カロナール'], memo: '熱は少し下がったが咳が出始めた' },
+          { id: 'sample_4', timestamp: new Date(now - 18 * hour).toISOString(), severity: 2, symptoms: ['咳', 'だるさ・倦怠感'], temp: 36.7, meds: [], memo: '平熱に戻りつつある' }
+        ];
+        const existingIds = new Set(state.records.map(r => r.id));
+        samples.forEach(s => {
+          if (!existingIds.has(s.id)) state.records.push(s);
+        });
+        saveRecords();
+        showToast('サンプルデータを4件追加しました');
+        switchTab('summary');
+      }
+
+      // ==========================================
+      // 11. イベントリスナー登録＆初期化
+      // ==========================================
+      function bindEvents() {
+        // テーマ切替
+        document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
+
+        // ナビゲーション
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // 現在時刻セット
+        document.getElementById('setNowBtn').addEventListener('click', () => {
+          document.getElementById('inputDatetime').value = toLocalDatetimeInputValue(new Date());
+          showToast('現在時刻に合わせました');
+        });
+
+        // 詳細パネル開閉
+        document.getElementById('toggleDetailsBtn').addEventListener('click', () => {
+          setDetailsOpen(!state.detailsOpen);
+        });
+
+        // 体温トグル＆増減ボタン
+        document.getElementById('useTempToggle').addEventListener('change', (e) => {
+          state.useTemp = e.target.checked;
+          updateTempToggleUI();
+        });
+
+        document.querySelectorAll('.temp-step-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const input = document.getElementById('inputTemp');
+            const delta = parseFloat(btn.dataset.tempDelta);
+            const current = parseFloat(input.value) || 36.5;
+            const next = Math.min(42.5, Math.max(34.0, Math.round((current + delta) * 10) / 10));
+            input.value = next.toFixed(1);
+          });
+        });
+
+        // 詳細入力欄のバッジ更新
+        document.getElementById('inputMedCustom').addEventListener('input', updateDetailsBadge);
+        document.getElementById('inputMemo').addEventListener('input', updateDetailsBadge);
+
+        // 保存・編集キャンセル
+        document.getElementById('saveRecordBtn').addEventListener('click', handleSaveRecord);
+        document.getElementById('cancelEditBtn').addEventListener('click', () => {
+          resetForm();
+          showToast('編集をキャンセルしました');
+        });
+
+        // カレンダー月移動
+        document.getElementById('calPrevBtn').addEventListener('click', () => {
+          state.calMonth--;
+          if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
+          renderCalendar();
+        });
+        document.getElementById('calNextBtn').addEventListener('click', () => {
+          state.calMonth++;
+          if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
+          renderCalendar();
+        });
+        document.getElementById('calClearFilterBtn').addEventListener('click', () => {
+          state.selectedDateFilter = null;
+          renderCalendar();
+          renderTimeline();
+        });
+
+        // サマリー期間切替＆コピー
+        document.getElementById('summaryRangeSelect').addEventListener('change', renderSummary);
+        document.getElementById('copySummaryBtn').addEventListener('click', copySummaryText);
+
+        // 設定画面：タグ追加
+        document.getElementById('addSymptomBtn').addEventListener('click', () => {
+          const input = document.getElementById('newSymptomInput');
+          const val = input.value.trim();
+          if (!val) return;
+          if (state.symptomsList.includes(val)) {
+            showToast('すでに登録されています');
+            return;
+          }
+          state.symptomsList.push(val);
+          savePresets();
+          input.value = '';
+          renderSettingsLists();
+          renderSymptomChips();
+          showToast(`「${val}」を追加しました`);
+        });
+
+        document.getElementById('addMedBtn').addEventListener('click', () => {
+          const input = document.getElementById('newMedInput');
+          const val = input.value.trim();
+          if (!val) return;
+          if (state.medsList.includes(val)) {
+            showToast('すでに登録されています');
+            return;
+          }
+          state.medsList.push(val);
+          savePresets();
+          input.value = '';
+          renderSettingsLists();
+          renderMedAndTriggerChips();
+          showToast(`「${val}」を追加しました`);
+        });
+
+        // エクスポート・インポート・リセット
+        document.getElementById('exportJsonBtn').addEventListener('click', exportJson);
+        document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+        document.getElementById('importJsonInput').addEventListener('change', handleImportJson);
+        document.getElementById('loadSampleBtn').addEventListener('click', loadSampleData);
+        document.getElementById('clearAllDataBtn').addEventListener('click', () => {
+          if (state.records.length === 0) {
+            showToast('削除する記録がありません');
+            return;
+          }
+          openConfirmModal(
+            'すべての記録を削除',
+            `保存されている ${state.records.length} 件の体調記録をすべて削除します。この操作は取り消せません。`,
+            'すべて削除',
+            () => {
+              state.records = [];
+              state.selectedDateFilter = null;
+              saveRecords();
+              renderLatestPreview();
+              showToast('すべての記録を削除しました');
+            }
+          );
+        });
+
+        // 確認モーダル操作
+        document.getElementById('modalCancelBtn').addEventListener('click', closeConfirmModal);
+        document.getElementById('modalConfirmBtn').addEventListener('click', () => {
+          const cb = state.modalCallback;
+          closeConfirmModal();
+          if (typeof cb === 'function') cb();
+        });
+        document.getElementById('confirmModal').addEventListener('click', (e) => {
+          if (e.target.id === 'confirmModal') closeConfirmModal();
+        });
+      }
+
+      // 起動処理
+      window.addEventListener('DOMContentLoaded', () => {
+        initTheme();
+        loadData();
+        bindEvents();
+        resetForm();
+      });
+    })();
+  </script>
+</body>
+</html>
